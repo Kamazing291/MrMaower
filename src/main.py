@@ -1,5 +1,7 @@
 from importlib import import_module
-from os import listdir, getenv
+from os import listdir, getenv, chdir, path
+
+chdir(path.dirname(path.abspath(__file__)))
 
 from variables import bot, guild
 
