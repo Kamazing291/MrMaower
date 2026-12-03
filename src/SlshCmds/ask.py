@@ -80,10 +80,10 @@ async def ask(interaction: discord.Interaction, prompt: str):
 
             await interaction.followup.send(f"Error: {e}")
 
-        if reply is None:
-            await interaction.followup.send("The line is kinda busy, try asking me another time")
+    if reply is None:
+        await interaction.followup.send("The line is kinda busy, try asking me another time")
 
-        save_message("user", prompt)
-        save_message("model", reply)
-        
-        await interaction.followup.send(f"**{prompt}**:\n{reply[:1900]}")
+    save_message("user", prompt)
+    save_message("model", reply)
+    
+    await interaction.followup.send(f"**{prompt}**:\n{reply[:1900]}")
