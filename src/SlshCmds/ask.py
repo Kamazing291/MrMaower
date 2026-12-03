@@ -1,13 +1,29 @@
 from os import getenv
 import discord
+from google.genai import types
 from variables import bot, guild, agent, client
 
 CW = 20
+SYSTEM_PROMPT = "You're name is MrMaower, you speak with a bit of a french accent"
 collection = client["main"]["AI"]
 
 def get_history():
     doc = collection.find_one({"_id": "shared"})
-    return doc["messages"] if doc else []
+    if not doc or "messages" not in doc:
+        return []
+
+    contents = []
+    for msg in doc["messages"]:
+        role = msg["role"]
+
+        contents.append(
+            types.Content(
+                role=role,
+                parts=[types.Part.from_text(text=msg["content"])]
+            )
+        )
+
+    return contents
 
 def save_message(role: str, content: str):
     collection.update_one(
@@ -28,19 +44,29 @@ def save_message(role: str, content: str):
 async def ask(interaction: discord.Interaction, prompt: str):
     await interaction.response.defer()
 
-    save_message("user", prompt)
     history = get_history()
+    history.append(
+        types.Content(
+            role="user",
+            parts=[types.Part.from_text(text=prompt)]
+        )
+    )
 
     try:
-        response = agent.beta.conversations.start(
-            agent_id=getenv("AGENT_ID"), 
-            inputs=history
+        response = await agent.aio.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=history,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                temperature=0.7,
+            )
         )
 
-        reply = response.outputs[0].content
-        save_message("assistant", reply)
+        reply = response.text
+
+        save_message("user", prompt)
+        save_message("model", reply)
         
-        await interaction.followup.send(f"{prompt}: ")
-        await interaction.followup.send(reply)
+        await interaction.followup.send(f"**{prompt}**:\n{reply[:1900]}")
     except Exception as e:
         await interaction.followup.send(f"Error: {e}")

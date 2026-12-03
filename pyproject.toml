@@ -10,7 +10,7 @@ requires-python = ">=3.14"
 dependencies = [
     "discord-py>=2.7.1",
     "dotenv>=0.9.9",
-    "mistralai>=3.11.0",
+    "google-genai>=3.7.0",
     "pymongo>=4.20.2",
 ]
 
