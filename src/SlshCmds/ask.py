@@ -1,10 +1,16 @@
 from os import getenv
+import asyncio
 import discord
-from google.genai import types
+from google.genai import types, errors
 from variables import bot, guild, agent, client
 
 CW = 20
 SYSTEM_PROMPT = "You're name is MrMaower, you speak with a bit of a french accent"
+MODELS = [
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+]
+
 collection = client["main"]["AI"]
 
 def get_history():
@@ -52,21 +58,32 @@ async def ask(interaction: discord.Interaction, prompt: str):
         )
     )
 
-    try:
-        response = await agent.aio.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=history,
-            config=types.GenerateContentConfig(
-                system_instruction=SYSTEM_PROMPT,
-                temperature=0.7,
-            )
-        )
+    reply = None
 
-        reply = response.text
+    for model_name in MODELS:
+        try:
+            response = await agent.aio.models.generate_content(
+                model=model_name,
+                contents=history,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
+                    temperature=0.7,
+                )
+            )
+
+            reply = response.text
+            break
+        except errors.APIError as e:
+            if e.code in (429, 503):
+                await asyncio.sleep(1)
+                continue
+
+            await interaction.followup.send(f"Error: {e}")
+
+        if reply is None:
+            await interaction.followup.send("The line is kinda busy, try asking me another time")
 
         save_message("user", prompt)
         save_message("model", reply)
         
         await interaction.followup.send(f"**{prompt}**:\n{reply[:1900]}")
-    except Exception as e:
-        await interaction.followup.send(f"Error: {e}")
